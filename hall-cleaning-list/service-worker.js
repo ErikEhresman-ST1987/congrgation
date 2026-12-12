@@ -1,0 +1,5 @@
+const CACHE_NAME="congregation-hall-cleaning-v1";
+const APP_SHELL=["./","./index.html","./styles.css","./app.js","./manifest.json","./assets/icon.svg","./assets/icon-180.png","./assets/icon-192.png","./assets/icon-512.png"];
+self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(APP_SHELL.map(p=>new Request(new URL(p,self.registration.scope),{cache:"reload"})))).then(()=>self.skipWaiting())));
+self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith("congregation-hall-cleaning-v")&&k!==CACHE_NAME).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener("fetch",e=>{if(e.request.method!=="GET"||!e.request.url.startsWith(self.registration.scope))return;const nav=e.request.mode==="navigate";const key=nav?new URL("index.html",self.registration.scope):e.request;e.respondWith((async()=>{const c=await caches.open(CACHE_NAME);try{const r=await fetch(e.request);if(r.ok)await c.put(key,r.clone());return r}catch{return (await c.match(key))||Response.error()}})())});
