@@ -3,8 +3,9 @@
   Adapted from the proven module-library/offline-app-shell pattern.
 */
 
-const CACHE_NAME = "congregation-tap-shell-v4";
+const CACHE_NAME = "congregation-tap-shell-v5";
 const APP_SHELL = [
+  "./install-180.png",
   "./",
   "./index.html",
   "./styles.css?v=1.3",

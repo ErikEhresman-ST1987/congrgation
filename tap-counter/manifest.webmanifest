@@ -1,1 +1,1 @@
-{"id":"./","name":"Tap Counter","short_name":"Tap Counter","start_url":"./","scope":"./","display":"standalone","theme_color":"#2563eb","background_color":"#ffffff","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml"}]}
+{"id":"./","name":"Tap Counter","short_name":"Tap Counter","start_url":"./","scope":"./","display":"standalone","theme_color":"#2563eb","background_color":"#ffffff","icons":[{"src":"install-180.png","sizes":"180x180","type":"image/png","purpose":"any"},{"src":"icon.svg","sizes":"any","type":"image/svg+xml"}]}
