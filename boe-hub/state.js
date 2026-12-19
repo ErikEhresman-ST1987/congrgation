@@ -1,0 +1,49 @@
+"use strict";
+// Single owner of durable organizational records. No data leaves the device.
+const BOEState=(()=>{
+  const KEY="congrgation-boe-hub-v1", sections={
+    Current:{date:"Follow-up date",owner:"Responsible brother",statuses:["Open","Completed"]},
+    Decisions:{date:"Decision / follow-up date",owner:"Responsible brother",statuses:["Pending","Follow-through","Completed"]},
+    Responsibilities:{date:"Review date (optional)",owner:"Assigned brother",statuses:["Active","Completed"]},
+    Assignments:{date:"Assignment date",owner:"Assigned brother",statuses:["Upcoming","Completed"],types:["Special Talk","Memorial Talk","Other"]}
+  };
+  const names=Object.keys(sections);
+  const empty=()=>({app:"boe-hub",schemaVersion:1,records:Object.fromEntries(names.map(n=>[n,[]]))});
+  const dateValid=s=>{if(s==="")return true;if(typeof s!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+"T00:00:00Z");return Number.isFinite(+d)&&d.toISOString().slice(0,10)===s};
+  const plain=(s,max)=>typeof s==="string"&&s.length<=max;
+  function validRecord(n,r){
+    const c=sections[n];return !!(r&&typeof r==="object"&&plain(r.id,100)&&r.id&&plain(r.title,160)&&r.title.trim()&&plain(r.owner,120)&&(!(n==="Responsibilities"||n==="Assignments")||r.owner.trim())&&plain(r.date,10)&&dateValid(r.date)&&(n!=="Assignments"||r.date)&&plain(r.notes,4000)&&c.statuses.includes(r.status)&& (c.types?c.types.includes(r.type):r.type===""));
+  }
+  function validate(s){
+    if(!s||s.app!=="boe-hub"||s.schemaVersion!==1||!s.records||Object.keys(s.records).length!==names.length)return false;
+    const ids=new Set();
+    return names.every(n=>Array.isArray(s.records[n])&&s.records[n].every(r=>{if(!validRecord(n,r)||ids.has(r.id))return false;ids.add(r.id);return true}));
+  }
+  function open(storage){
+    let state=empty(),blocked=false,error="";
+    try{const raw=storage.getItem(KEY);if(raw!==null){const parsed=JSON.parse(raw);if(!validate(parsed))throw Error("Invalid or unsupported stored records");state=parsed}}
+    catch(e){blocked=true;error="Stored records could not be opened. Editing is blocked; existing data has not been changed."}
+    function change(n,record,remove=false){
+      if(blocked)throw Error(error);
+      if(!names.includes(n)||!record||!record.id)throw Error("Invalid record");
+      const next=JSON.parse(JSON.stringify(state)),list=next.records[n],i=list.findIndex(r=>r.id===record.id);
+      if(remove){if(i<0)throw Error("Record not found");list.splice(i,1)}
+      else {if(!validRecord(n,record))throw Error("Check the required fields and date.");if(i<0)list.push(record);else list[i]=record}
+      if(!validate(next))throw Error("Record validation failed.");
+      try{storage.setItem(KEY,JSON.stringify(next))}catch(e){throw Error("Save failed. Your previous records are unchanged.")}
+      state=next;
+    }
+    return {get state(){return state},get blocked(){return blocked},get error(){return error},change};
+  }
+  function search(state,query){
+    const words=query.trim().toLowerCase().split(/\s+/).filter(Boolean);if(!words.length)return [];
+    return names.flatMap(n=>state.records[n].filter(r=>words.every(w=>[n,r.title,r.owner,r.date,r.notes,r.status,r.type].join(" ").toLowerCase().includes(w))).map(r=>({section:n,record:r})));
+  }
+  function today(d=new Date()){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
+  function forward(state,now=new Date()){
+    const end=new Date(now);end.setDate(end.getDate()+14);
+    return names.flatMap(n=>state.records[n].filter(r=>r.status!=="Completed"&&r.date&&r.date<=today(end)).map(r=>({section:n,record:r}))).sort((a,b)=>a.record.date.localeCompare(b.record.date));
+  }
+  return {KEY,names,sections,empty,validate,validRecord,open,search,today,forward};
+})();
+if(typeof module!=="undefined")module.exports=BOEState;
