@@ -37,7 +37,7 @@ const BOEState=(()=>{
   }
   function search(state,query){
     const words=query.trim().toLowerCase().split(/\s+/).filter(Boolean);if(!words.length)return [];
-    return names.flatMap(n=>state.records[n].filter(r=>words.every(w=>[n,r.title,r.owner,r.date,r.notes,r.status,r.type].join(" ").toLowerCase().includes(w))).map(r=>({section:n,record:r})));
+    return names.flatMap(n=>state.records[n].filter(r=>words.every(w=>[n==="Responsibilities"?"Responsibilities Duties Duty":n,r.title,r.owner,r.date,r.notes,r.status,r.type].join(" ").toLowerCase().includes(w))).map(r=>({section:n,record:r})));
   }
   function today(d=new Date()){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
   function forward(state,now=new Date()){

@@ -1,15 +1,16 @@
 "use strict";
-const VERSION="B02",tabs=[...BOEState.names,"Search","Data"],panel=document.getElementById("panel"),nav=document.getElementById("nav"),status=document.getElementById("status");
+const VERSION="B02.1",tabs=[...BOEState.names,"Search","Data"],panel=document.getElementById("panel"),nav=document.getElementById("nav"),status=document.getElementById("status");
 let store;try{store=BOEState.open(localStorage)}catch(e){store=BOEState.open({getItem(){throw e}})}
 let active="Current",reg,hideCompleted=true,query="";
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 function button(label,fn,cls){const b=el("button",label,cls);b.type="button";b.onclick=fn;return b}
 function notice(msg){status.textContent=msg}
+function sectionLabel(t){return t==="Responsibilities"?"Duties":t}
 function navigate(t){active=t;notice(store.error);render();window.scrollTo(0,0)}
-for(const t of tabs){const b=button(t,()=>navigate(t));b.dataset.tab=t;nav.append(b)}
+for(const t of tabs){const b=button(sectionLabel(t),()=>navigate(t));b.dataset.tab=t;nav.append(b)}
 function dateText(s){if(!s)return "";const [y,m,d]=s.split("-");return new Date(+y,+m-1,+d).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}
 function recordCard(n,r,showSection=false){
-  const a=el("article");a.append(el("h3",r.title));if(showSection)a.append(el("p",n,"meta"));
+  const a=el("article");a.append(el("h3",r.title));if(showSection)a.append(el("p",sectionLabel(n),"meta"));
   a.append(el("p",[r.type,r.owner,r.date?dateText(r.date):"",r.status].filter(Boolean).join(" · "),"meta"));
   if(r.notes)a.append(el("p",r.notes));
   const actions=el("div",undefined,"actions");
@@ -19,14 +20,14 @@ function recordCard(n,r,showSection=false){
   actions.append(edit,complete,del);a.append(actions);return a;
 }
 function editor(n,r){
-  if(store.blocked)return;const c=BOEState.sections[n];panel.replaceChildren(el("h2",(r?"Edit ":"Add ")+({Current:"current item",Decisions:"decision",Responsibilities:"responsibility",Assignments:"assignment"}[n])));
+  if(store.blocked)return;const c=BOEState.sections[n];panel.replaceChildren(el("h2",(r?"Edit ":"Add ")+({Current:"current item",Decisions:"decision",Responsibilities:"duty",Assignments:"assignment"}[n])));
   const form=el("form"),fields={};
   function field(key,label,type,required,max,options){
     const l=el("label",label);let i=el(options?"select":type==="textarea"?"textarea":"input");
     if(options){for(const v of options){const o=el("option",v);o.value=v;i.append(o)}}else if(type!=="textarea")i.type=type;
     if(max)i.maxLength=max;if(type==="textarea")i.rows=4;i.required=required;i.value=r?.[key]??(options?options[0]:"");l.append(i);form.append(l);fields[key]=i;
   }
-  field("title",n==="Responsibilities"?"Responsibility":n==="Assignments"?"Assignment":"Title","text",true,160);
+  field("title",n==="Responsibilities"?"Duty":n==="Assignments"?"Assignment":"Title","text",true,160);
   if(c.types)field("type","Assignment type","text",true,0,c.types);
   field("owner",c.owner,"text",n==="Responsibilities"||n==="Assignments",120);
   field("date",c.date,"date",n==="Assignments");field("status","Status","text",true,0,c.statuses);field("notes","Non-confidential notes","textarea",false,4000);
@@ -38,17 +39,17 @@ function editor(n,r){
 }
 function render(){
   for(const b of nav.children){const selected=b.dataset.tab===active;b.classList.toggle("active",selected);b.setAttribute("aria-pressed",String(selected))}
-  panel.replaceChildren(el("h2",active));
+  panel.replaceChildren(el("h2",sectionLabel(active)));
   if(store.blocked)panel.append(el("p",store.error,"warn"));
   if(BOEState.names.includes(active)){
     if(active==="Current"){
       panel.append(el("h3","Forward Look"),el("p","Overdue and due within the next 14 days.","meta"));
       const upcoming=BOEState.forward(store.state);
       if(!upcoming.length)panel.append(el("p","Nothing due in this period."));
-      for(const {section,record:r} of upcoming){const row=button([r.date<BOEState.today()?"Overdue":dateText(r.date),r.title,section].join(" · "),()=>editor(section,r),"forward");row.disabled=store.blocked;panel.append(row)}
+      for(const {section,record:r} of upcoming){const row=button([r.date<BOEState.today()?"Overdue":dateText(r.date),r.title,sectionLabel(section)].join(" · "),()=>editor(section,r),"forward");row.disabled=store.blocked;panel.append(row)}
       panel.append(el("h3","Tracking"));
     }
-    const add=button("+ Add "+({Current:"Item",Decisions:"Decision",Responsibilities:"Responsibility",Assignments:"Assignment"}[active]),()=>editor(active),"primary");add.disabled=store.blocked;panel.append(add);
+    const add=button("+ Add "+({Current:"Item",Decisions:"Decision",Responsibilities:"Duty",Assignments:"Assignment"}[active]),()=>editor(active),"primary");add.disabled=store.blocked;panel.append(add);
     const label=el("label",undefined,"toggle"),check=el("input");check.type="checkbox";check.checked=hideCompleted;check.onchange=()=>{hideCompleted=check.checked;render()};label.append(check,document.createTextNode(" Hide completed"));panel.append(label);
     const records=store.state.records[active].filter(r=>!hideCompleted||r.status!=="Completed").slice().sort((a,b)=>(a.status==="Completed")-(b.status==="Completed")||(a.date||"9999").localeCompare(b.date||"9999")||a.title.localeCompare(b.title));
     if(!records.length)panel.append(el("p","No records to display."));
