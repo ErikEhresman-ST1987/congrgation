@@ -9,3 +9,6 @@ C03: Hall Cleaning migrated with original assets and app logic; independent scop
 Homepage refinement: replaced repeated install guides with short descriptions below each app and one shared installation guide. Launcher cache advanced to v4.
 
 C04: all four worker shell asset lists verified against repository tree; independent cache prefixes and request scopes inspected. C01–C03 and homepage refinement deployed successfully; Tap Counter user-confirmed working. Legacy Tap Counter 8b72c0a and Hall Cleaning 9c4b476 retain functioning apps with relocation notices and scoped cache cleanup. Legacy deployments and device/offline tests remain pending. Old installed Hall worker can retain previous behavior until updated online. No forced redirects or deletions. iOS standalone storage may be isolated; verify saved data before removing old installations.
+
+2026-12-20: Group Hub G01 adds independent group-hub/ PWA and fifth launcher link. See group-hub/PROJECT-CONTINUITY.md for evidence and next steps. Launcher cache v8 includes Group Hub icon; existing app-specific files unchanged.
+

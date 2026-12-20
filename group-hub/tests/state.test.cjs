@@ -1,0 +1,13 @@
+const assert=require("node:assert/strict");
+global.GH=require("../state.js");const E=require("../exchange.js");
+const storage=()=>{let m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),m}};
+let a=storage(),st=GH.open(a);assert.equal(st.blocked,false);assert.equal(GH.rolling(new Date(2026,11,15))[1],"2027-01");assert.equal(GH.dates("2027-02-29"),false);assert.equal(GH.dates("2028-02-29"),true);
+st.change(s=>{s.shared.group="Test Group";s.shared.shepherding.push(GH.newRecord("shepherding",{month:"2026-12",family:"Example Family",date:"2026-12-22",status:"Scheduled"}));s.shared.cleaning.push(GH.newRecord("cleaning",{date:"2026-12-23"}));s.shared.hospitality.push(GH.newRecord("hospitality",{date:"2026-12-24",mode:"Home",type:"Home"}))});
+assert.equal(GH.open(a).state.shared.cleaning.length,1);assert.equal(GH.upcoming(st.state,new Date(2026,11,20)).length,3);
+assert.throws(()=>st.change(s=>s.shared.shepherding.push({...s.shared.shepherding[0],id:"different"})));
+let pkt=E.packet(st.state,"update");let b=GH.open(storage());b.change(s=>s.prefs.theme="dark");let next=E.decode(pkt,b.state,"update");assert.equal(next.prefs.theme,"dark");b.replace(next);assert.equal(b.state.shared.group,"Test Group");b.undo();assert.equal(b.state.shared.group,"");
+assert.throws(()=>E.decode(pkt,{...GH.defaults(),shared:{...GH.defaults().shared,group:"Other"}},"update"));assert.throws(()=>E.decode({...pkt,formatVersion:99},st.state,"update"));assert.throws(()=>E.decode({...pkt,data:{...pkt.data,cleaning:[{id:"bad"}]}},st.state,"update"));
+let backup=E.packet(st.state,"backup");assert.deepEqual(E.decode(backup,GH.defaults(),"backup"),st.state);
+let before=JSON.stringify(st.state);let save=a.setItem;a.setItem=()=>{throw Error("quota")};assert.throws(()=>st.change(s=>s.shared.group="No"));assert.equal(JSON.stringify(st.state),before);a.setItem=save;
+let bad=storage();bad.setItem(GH.KEY,"broken");let blocked=GH.open(bad);assert(blocked.blocked);assert.throws(()=>blocked.change(()=>{}));assert.equal(bad.getItem(GH.KEY),"broken");blocked.replace(E.decode(backup,blocked.state,"backup"));assert.equal(blocked.blocked,false);assert.equal(bad.getItem(GH.KEY+"-recovery"),"broken");
+console.log("PASS: calendar, all collections, reload, duplicate monthly slot, update/backup, wrong group, malformed state, failed write, recovery");
