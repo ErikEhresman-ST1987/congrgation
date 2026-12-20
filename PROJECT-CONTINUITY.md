@@ -12,3 +12,4 @@ C04: all four worker shell asset lists verified against repository tree; indepen
 
 2026-12-20: Group Hub G01 adds independent group-hub/ PWA and fifth launcher link. See group-hub/PROJECT-CONTINUITY.md for evidence and next steps. Launcher cache v8 includes Group Hub icon; existing app-specific files unchanged.
 
+2026-12-20: Added Simple Notebook as the sixth launcher link at its existing canonical GitHub Pages URL. Reused its original icon locally and advanced only the launcher cache to v9. No notebook files, saved information, app-specific caches, or other app code changed. SN07 v0.7.1 real-iPad acceptance remains in progress; members are informed on the launcher. Existing shared installation instructions retained. Source checks: five previous links unchanged, external notebook link and icon present, local icon included in launcher shell, external notebook URL excluded from shell. Deployment/device verification separate.
