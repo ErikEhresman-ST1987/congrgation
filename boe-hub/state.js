@@ -5,19 +5,19 @@ const BOEState=(()=>{
   const STANDING="Standing Congregation Assignment", legacyTalkTypes=["Special Talk","Memorial Talk"];
   const assignmentCategory=t=>t===STANDING||legacyStandingTypes.includes(t)?STANDING:"Other";
   const assignmentTypeValid=t=>[STANDING,"Other",...legacyStandingTypes,...legacyTalkTypes].includes(t);
-  const assignmentDefaultStatus=(t,date)=>assignmentCategory(t)===STANDING||!date?"Active":"Upcoming";
+  const assignmentDefaultStatus=()=>"Active";
   const KEY="congrgation-boe-hub-v1", sections={
     Current:{date:"Follow-up date",owner:"Responsible brother",statuses:["Open","Completed"]},
     Decisions:{date:"Decision / follow-up date",owner:"Responsible brother",statuses:["Pending","Follow-through","Completed"]},
     Responsibilities:{date:"Review date (optional)",owner:"Assigned brother",statuses:["Active","Completed"]},
-    Assignments:{date:"Assignment date",owner:"Assigned brother",statuses:["Upcoming","Active","Completed"],types:[STANDING,"Other"]}
+    Assignments:{date:"Date assigned (optional)",owner:"Assigned brother",statuses:["Upcoming","Active","Completed"],types:[STANDING,"Other"]}
   };
   const names=Object.keys(sections);
   const empty=()=>({app:"boe-hub",schemaVersion:1,records:Object.fromEntries(names.map(n=>[n,[]]))});
   const dateValid=s=>{if(s==="")return true;if(typeof s!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+"T00:00:00Z");return Number.isFinite(+d)&&d.toISOString().slice(0,10)===s};
   const plain=(s,max)=>typeof s==="string"&&s.length<=max;
   function validRecord(n,r){
-    const c=sections[n];return !!(r&&typeof r==="object"&&plain(r.id,100)&&r.id&&plain(r.title,160)&&r.title.trim()&&plain(r.owner,120)&&(!(n==="Responsibilities"||n==="Assignments")||r.owner.trim())&&plain(r.date,10)&&dateValid(r.date)&&plain(r.notes,4000)&&c.statuses.includes(r.status)&& (c.types?assignmentTypeValid(r.type):r.type===""));
+    const c=sections[n];return !!(r&&typeof r==="object"&&plain(r.id,100)&&r.id&&plain(r.title,160)&&r.title.trim()&&plain(r.owner,120)&&(!(n==="Responsibilities"||n==="Assignments")||r.owner.trim())&&plain(r.date,10)&&dateValid(r.date)&&plain(r.notes,4000)&&c.statuses.includes(r.status)&& (c.types?assignmentTypeValid(r.type):r.type==="")&&(n==="Assignments"?(r.showInCurrent===undefined||typeof r.showInCurrent==="boolean"):r.showInCurrent===undefined));
   }
   function validate(s){
     if(!s||s.app!=="boe-hub"||s.schemaVersion!==1||!s.records||Object.keys(s.records).length!==names.length)return false;
@@ -72,8 +72,11 @@ const BOEState=(()=>{
   function today(d=new Date()){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
   function forward(state,now=new Date()){
     const end=new Date(now);end.setDate(end.getDate()+14);
-    return names.flatMap(n=>state.records[n].filter(r=>r.status!=="Completed"&&r.date&&r.date<=today(end)).map(r=>({section:n,record:r}))).sort((a,b)=>a.record.date.localeCompare(b.record.date));
+    return names.filter(n=>n!=="Assignments").flatMap(n=>state.records[n].filter(r=>r.status!=="Completed"&&r.date&&r.date<=today(end)).map(r=>({section:n,record:r}))).sort((a,b)=>a.record.date.localeCompare(b.record.date));
   }
-  return {KEY,names,sections,assignmentCategory,assignmentDefaultStatus,empty,validate,validRecord,open,search,today,forward};
+  function trackedAssignments(state){
+    return state.records.Assignments.filter(r=>r.showInCurrent===true&&r.status!=="Completed");
+  }
+  return {KEY,names,sections,trackedAssignments,assignmentCategory,assignmentDefaultStatus,empty,validate,validRecord,open,search,today,forward};
 })();
 if(typeof module!=="undefined")module.exports=BOEState;

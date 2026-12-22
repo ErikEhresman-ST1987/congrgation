@@ -40,5 +40,9 @@ Operator reported entering records successfully on 2026-12-22 and requested back
 
 - All four Node test suites passed (assignments, state, exchange, NW duties); app/state/worker syntax checked. On-device and published Pages verification remain separate.
 
+## B07 — Date assigned and explicit Current tracking
+2026-12-22: operator verified B06 and requested renaming the assignment date to Date assigned (optional), and a checkbox Include in Current. Dates on assignments are informational, no longer deadline/Forward Look inputs. Existing date values retained without guessing whether they were previously review/assignment dates. A validated optional boolean showInCurrent is stored on assignment records only; missing/false means not tracked (including all legacy records). Checked, incomplete assignments appear under Tracked assignments in Current, with existing card controls acting on the original assignment, not a duplicate. Completing hides from Current; reopening restores tracking if still checked. No date of completion/new deadline field. Assignment statuses and completion controls retained; new and reopened assignments default to Active, regardless of assigned date. Backup/update and NW import preserve flag; same schema/key, old backups accepted. Other sections and Forward Look for nonassignments unchanged. Worker cache v8. Recovery checkpoint: 1bf65fcab3e8fb348e086f5704dadac93302194c.
+- All four Node suites passed; app/state/worker syntax checked. Local browser executable unavailable; on-device and published Pages verification remain separate.
+
 ## References
 Current Module Library app-development-principles v3.3 (approved 2026-12-16), START-HERE, planning lifecycle, Local JSON State, Offline App Shell, PWA Manifest and release verification. Existing source ../service-committee/; approved artwork ../boe-hub-icon.svg.

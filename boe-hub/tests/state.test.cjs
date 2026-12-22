@@ -10,7 +10,7 @@ for(const [i,n] of S.names.entries()){
 }
 assert.equal(S.search(db.state,"test brother").length,4);
 assert.equal(S.search(db.state,"special talk").length,1);
-assert.equal(S.forward(db.state,new Date(2026,11,19)).length,4);
+assert.equal(S.forward(db.state,new Date(2026,11,19)).length,3);
 const original=raw;assert.throws(()=>db.change("Assignments",{...db.state.records.Assignments[0],date:"2026-02-30"}));assert.equal(raw,original);
 assert.throws(()=>db.change("Responsibilities",{...db.state.records.Responsibilities[0],owner:""}));assert.equal(raw,original);
 fail=true;assert.throws(()=>db.change("Current",db.state.records.Current[0],true));assert.equal(raw,original);assert.equal(db.state.records.Current.length,1);fail=false;
