@@ -1,5 +1,5 @@
 "use strict";
-const VERSION="B03",tabs=[...BOEState.names,"Search","Data"],panel=document.getElementById("panel"),nav=document.getElementById("nav"),status=document.getElementById("status");
+const VERSION="B04",tabs=[...BOEState.names,"Search","Data"],panel=document.getElementById("panel"),nav=document.getElementById("nav"),status=document.getElementById("status");
 let store;try{store=BOEState.open(localStorage)}catch(e){store=BOEState.open({getItem(){throw e}})}
 let active="Current",reg,hideCompleted=true,query="";
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
@@ -12,6 +12,7 @@ function dateText(s){if(!s)return "";const [y,m,d]=s.split("-");return new Date(
 function recordCard(n,r,showSection=false){
   const a=el("article");a.append(el("h3",r.title));if(showSection)a.append(el("p",sectionLabel(n),"meta"));
   a.append(el("p",[r.type,r.owner,r.date?dateText(r.date):"",r.status].filter(Boolean).join(" · "),"meta"));
+  if(n==="Responsibilities"&&BOENW.imported(r))a.append(el("p","NW Scheduler","meta"));
   if(r.notes)a.append(el("p",r.notes));
   const actions=el("div",undefined,"actions");
   const edit=button("Edit",()=>editor(n,r)),complete=button(r.status==="Completed"?"Reopen":"Complete",()=>{try{store.change(n,{...r,status:r.status==="Completed"?BOEState.sections[n].statuses[0]:"Completed"});render();notice("Saved.")}catch(e){notice(e.message)}});
@@ -50,10 +51,19 @@ function render(){
       panel.append(el("h3","Tracking"));
     }
     const add=button("+ Add "+({Current:"Item",Decisions:"Decision",Responsibilities:"Duty",Assignments:"Assignment"}[active]),()=>editor(active),"primary");add.disabled=store.blocked;panel.append(add);
+    if(active==="Responsibilities"){const imp=button("Import NW Scheduler Duties",receiveNW,"exchange-wide");imp.disabled=store.blocked;const feedback=el("p",undefined,"exchange-feedback");feedback.id="data-status";feedback.setAttribute("role","status");feedback.setAttribute("aria-live","polite");panel.append(imp,feedback)}
     const label=el("label",undefined,"toggle"),check=el("input");check.type="checkbox";check.checked=hideCompleted;check.onchange=()=>{hideCompleted=check.checked;render()};label.append(check,document.createTextNode(" Hide completed"));panel.append(label);
     const records=store.state.records[active].filter(r=>!hideCompleted||r.status!=="Completed").slice().sort((a,b)=>(a.status==="Completed")-(b.status==="Completed")||(a.date||"9999").localeCompare(b.date||"9999")||a.title.localeCompare(b.title));
     if(!records.length)panel.append(el("p","No records to display."));
-    for(const r of records)panel.append(recordCard(active,r));
+    if(active==="Responsibilities"){
+      const groups=new Map();
+      for(const r of records){const k=BOENW.norm(r.title);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)}
+      for(const group of groups.values()){
+        if(group.length===1){panel.append(recordCard(active,group[0]));continue}
+        const d=el("details",undefined,"duty-group");d.append(el("summary",group[0].title+" ("+group.length+")"));
+        for(const r of group.slice().sort((a,b)=>a.owner.localeCompare(b.owner)))d.append(recordCard(active,r));panel.append(d);
+      }
+    }else for(const r of records)panel.append(recordCard(active,r));
   }else if(active==="Search"){
     const l=el("label","Search all four sections"),input=el("input");input.type="search";input.placeholder="Name, topic, date or assignment";input.value=query;l.append(input);panel.append(l);
     const results=el("div");panel.append(results);
@@ -87,6 +97,29 @@ function receiveFile(kind){
       const message=(kind==="update"?"Receive this update?":"Restore this backup?")+"\nCreated: "+new Date(packet.createdAt).toLocaleString()+"\n\nIncoming records:\n"+counts(next)+"\n\n"+(store.blocked?"Current records could not be read.":"Current records:\n"+counts(store.state))+"\n\nAll four sections will be replaced, not merged. A previous copy will be retained where available.";
       if(confirm(message)){store.replace(next);render();notice(kind==="update"?"Update received.":"Backup restored.")}
       else notice("Import cancelled. No records changed.");
+    }catch(e){notice("Import failed: "+e.message)}finally{file.remove()}
+  };file.click();
+}
+function receiveNW(){
+  const file=el("input");file.type="file";file.accept=".json,application/json";file.hidden=true;document.body.append(file);
+  file.oncancel=()=>file.remove();
+  file.onchange=async()=>{
+    try{
+      const packet=await BOEExchange.read(file.files[0]);
+      if(active!=="Responsibilities"||store.blocked){notice("Import cancelled. Return to Duties to import.");return}
+      const {next,roster,stats,changed}=BOENW.plan(store.state,packet);
+      const report=el("section");report.append(el("h2","Review NW Scheduler Import"),el("p","Report date: "+(roster.reportDate||"Not specified")),el("p",roster.count+" duty/person entries in the file."));
+      for(const g of roster.groups)report.append(el("p",g.duty+": "+g.people.length,"meta"));
+      report.append(el("p","New: "+stats.added+" · Already imported: "+stats.kept+" · Matched manual duties: "+stats.manualMatches+" · Previous NW entries to remove: "+stats.removed),
+        el("p","All "+stats.manualPreserved+" manual duty records and all other sections will be preserved. Matching imported entries keep their current notes, dates and status. Old imported entries missing from the new report will be removed. A previous local copy is saved before any change."));
+      const actions=el("div",undefined,"actions");
+      const accept=button(changed?"Confirm Import":"Done",()=>{
+        if(!changed){render();notice("Roster already current. No records changed.");return}
+        try{if(store.blocked)throw Error(store.error);store.replace(next);render();notice("Duties imported. "+stats.added+" new, "+stats.removed+" removed.")}
+        catch(e){notice(e.message);report.prepend(el("p",e.message,"warn"))}
+      },"primary");
+      actions.append(accept,button("Cancel",()=>{render();notice("Import cancelled. No records changed.")}));report.append(actions);
+      panel.replaceChildren(report);window.scrollTo(0,0);
     }catch(e){notice("Import failed: "+e.message)}finally{file.remove()}
   };file.click();
 }

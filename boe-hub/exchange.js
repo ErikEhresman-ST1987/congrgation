@@ -1,13 +1,14 @@
 "use strict";
 // Standalone local-file exchange. No network calls or mail account access.
 const BOEExchange=(()=>{
+  const stateAPI=typeof module!=="undefined"&&module.exports?require("./state.js"):BOEState;
   const LIMIT=16*1024*1024, kinds=["update","backup"];
   function packet(state,kind,now=new Date()){
-    if(!kinds.includes(kind)||!BOEState.validate(state))throw Error("Cannot export invalid BOE Hub records.");
+    if(!kinds.includes(kind)||!stateAPI.validate(state))throw Error("Cannot export invalid BOE Hub records.");
     return {app:"boe-hub",formatVersion:1,kind,createdAt:now.toISOString(),data:JSON.parse(JSON.stringify(state))};
   }
   function decode(x,kind){
-    if(!kinds.includes(kind)||!x||x.app!=="boe-hub"||x.formatVersion!==1||x.kind!==kind||typeof x.createdAt!=="string"||!Number.isFinite(Date.parse(x.createdAt))||!BOEState.validate(x.data))throw Error("Choose a valid BOE Hub "+kind+" file. No records were changed.");
+    if(!kinds.includes(kind)||!x||x.app!=="boe-hub"||x.formatVersion!==1||x.kind!==kind||typeof x.createdAt!=="string"||!Number.isFinite(Date.parse(x.createdAt))||!stateAPI.validate(x.data))throw Error("Choose a valid BOE Hub "+kind+" file. No records were changed.");
     return JSON.parse(JSON.stringify(x.data));
   }
   async function read(file){
@@ -19,7 +20,7 @@ const BOEExchange=(()=>{
     const u=URL.createObjectURL(f),a=document.createElement("a");a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
   }
   async function send(state,kind,forceDownload=false){
-    const f=new File([JSON.stringify(packet(state,kind),null,2)],"BOE-Hub-"+kind+"-"+BOEState.today()+".json",{type:"application/json"});
+    const f=new File([JSON.stringify(packet(state,kind),null,2)],"BOE-Hub-"+kind+"-"+stateAPI.today()+".json",{type:"application/json"});
     if(f.size>LIMIT)throw Error("File is too large to export.");
     if(!forceDownload&&navigator.share&&navigator.canShare?.({files:[f]})){
       try{await navigator.share({files:[f]});return "File handed to your chosen app. If you chose Mail, send it there; if you chose Files, confirm the save."}

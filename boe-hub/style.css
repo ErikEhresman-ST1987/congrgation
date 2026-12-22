@@ -7,3 +7,5 @@ h3{font-size:1.05rem;margin:12px 0 6px}.meta{font-size:.9rem;opacity:.85;margin:
 
 .exchange-wide{display:block;width:100%;margin:8px 0}#panel article details{margin-bottom:4px}
 .exchange-feedback:empty{display:none}.exchange-feedback{font-weight:600;overflow-wrap:anywhere}
+
+.duty-group{padding:8px 12px;margin:8px 0}.duty-group summary{min-height:44px;cursor:pointer}.duty-group article{padding:10px 0}
