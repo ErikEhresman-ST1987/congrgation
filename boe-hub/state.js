@@ -33,7 +33,32 @@ const BOEState=(()=>{
       try{storage.setItem(KEY,JSON.stringify(next))}catch(e){throw Error("Save failed. Your previous records are unchanged.")}
       state=next;
     }
-    return {get state(){return state},get blocked(){return blocked},get error(){return error},change};
+    function replace(next){
+      if(!validate(next))throw Error("Invalid or unsupported BOE Hub records.");
+      const candidate=JSON.parse(JSON.stringify(next));
+      let recoveryKey=null,priorRecovery=null,recoveryWritten=false;
+      try{
+        const raw=storage.getItem(KEY);
+        if(raw!==null){
+          // Keep a valid previous copy; preserve unreadable data separately.
+          let valid=false;try{valid=validate(JSON.parse(raw))}catch(e){}
+          recoveryKey=KEY+(valid?"-recovery":"-invalid");
+          priorRecovery=storage.getItem(recoveryKey);
+          storage.setItem(recoveryKey,raw);recoveryWritten=true;
+        }
+        storage.setItem(KEY,JSON.stringify(candidate));
+      }catch(e){
+        // If the live write failed, restore the recovery slot as well when possible.
+        if(recoveryWritten)try{if(priorRecovery===null)storage.removeItem(recoveryKey);else storage.setItem(recoveryKey,priorRecovery)}catch(rollbackError){}
+        throw Error("Restore failed. Existing records were not replaced. Save a backup and check available device storage.");
+      }
+      state=candidate;blocked=false;error="";
+    }
+    function previous(){
+      try{const raw=storage.getItem(KEY+"-recovery");if(raw===null)return null;const parsed=JSON.parse(raw);return validate(parsed)?parsed:null}catch(e){return null}
+    }
+    function undo(){const prior=previous();if(!prior)throw Error("No valid previous copy is available.");replace(prior)}
+    return {get state(){return state},get blocked(){return blocked},get error(){return error},change,replace,previous,undo};
   }
   function search(state,query){
     const words=query.trim().toLowerCase().split(/\s+/).filter(Boolean);if(!words.length)return [];

@@ -4,3 +4,6 @@
 html{--accent:#655482}nav button.active{background:var(--accent);border-color:var(--accent);color:white}a{color:var(--accent)}
 
 h3{font-size:1.05rem;margin:12px 0 6px}.meta{font-size:.9rem;opacity:.85;margin:6px 0}.actions{display:flex;flex-wrap:wrap;gap:6px}.actions button{margin:0}.primary{background:var(--accent);color:white;border-color:var(--accent);font-weight:600}.danger{color:#a33232}.toggle{display:flex;align-items:center;gap:6px}.forward{display:block;text-align:left;width:100%;margin:6px 0}label select{display:block;width:100%}#status{padding-block:4px}#status:empty{display:none}button:disabled{opacity:.55;cursor:not-allowed}main{padding-bottom:0}header h1{margin:0}header p{margin:6px 0}article h3{margin-top:0}
+
+.exchange-wide{display:block;width:100%;margin:8px 0}#panel article details{margin-bottom:4px}
+.exchange-feedback:empty{display:none}.exchange-feedback{font-weight:600;overflow-wrap:anywhere}
