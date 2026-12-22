@@ -11,3 +11,20 @@ let backup=E.packet(st.state,"backup");assert.deepEqual(E.decode(backup,GH.defau
 let before=JSON.stringify(st.state);let save=a.setItem;a.setItem=()=>{throw Error("quota")};assert.throws(()=>st.change(s=>s.shared.group="No"));assert.equal(JSON.stringify(st.state),before);a.setItem=save;
 let bad=storage();bad.setItem(GH.KEY,"broken");let blocked=GH.open(bad);assert(blocked.blocked);assert.throws(()=>blocked.change(()=>{}));assert.equal(bad.getItem(GH.KEY),"broken");blocked.replace(E.decode(backup,blocked.state,"backup"));assert.equal(blocked.blocked,false);assert.equal(bad.getItem(GH.KEY+"-recovery"),"broken");
 console.log("PASS: calendar, all collections, reload, duplicate monthly slot, update/backup, wrong group, malformed state, failed write, recovery");
+
+let legacy=GH.clone(st.state);legacy.schemaVersion=1;delete legacy.shared.events;
+let oldStore=storage();oldStore.setItem(GH.KEY,JSON.stringify(legacy));let upgraded=GH.open(oldStore);assert.equal(upgraded.state.schemaVersion,2);assert.deepEqual(upgraded.state.shared.cleaning,legacy.shared.cleaning);
+upgraded.change(s=>{GH.changeFamily(s,null,"Example Family");s.shared.hospitality[0].host="Example Family";s.shared.hospitality[0].slots[0].person="Example Family";s.shared.events.push(GH.newRecord("events",{title:"Test event",date:"2027-01-10",items:[{task:"Cleanup after event",quantity:"2 volunteers",family:"Example Family",confirmed:true,notes:"Bring gloves"}]}));s.shared.cleaning.push(GH.newRecord("cleaning",{date:"2026-12-19"}));s.shared.cleaning[0].done=true;s.shared.cleaning[0].completed="2026-12-20"});
+assert.throws(()=>upgraded.change(s=>GH.changeFamily(s,null,"example family")));
+upgraded.change(s=>GH.changeFamily(s,"Example Family","Renamed Family"));
+let ss=upgraded.state.shared;assert.equal(ss.events[0].items[0].family,"Renamed Family");assert.equal(ss.shepherding[0].family,"Renamed Family");assert.equal(ss.hospitality[0].host,"Renamed Family");assert.equal(ss.hospitality[0].slots[0].person,"Renamed Family");
+assert.equal(GH.upcoming(upgraded.state,new Date(2026,11,20)).filter(x=>x.section==="cleaning").length,1);
+assert.equal(GH.upcoming(upgraded.state,new Date(2026,11,20)).filter(x=>x.section==="events").length,1);
+let legacyUpdate={...E.packet(upgraded.state,"update"),formatVersion:1,data:legacy.shared};assert.deepEqual(E.decode(legacyUpdate,upgraded.state,"update").shared.events,ss.events);
+let legacyBackup={...E.packet(upgraded.state,"backup"),formatVersion:1,data:legacy};assert.equal(E.decode(legacyBackup,upgraded.state,"backup").shared.events.length,0);
+let v2=E.packet(upgraded.state,"update");assert.deepEqual(E.decode(v2,GH.defaults(),"update").shared.events,ss.events);
+assert.deepEqual(E.decode(E.packet(upgraded.state,"backup"),GH.defaults(),"backup"),upgraded.state);
+assert.throws(()=>upgraded.change(s=>s.shared.events[0].items[0].task=" "));
+assert.throws(()=>E.decode({...v2,data:{...v2.data,events:undefined}},upgraded.state,"update"));
+assert.equal(GH.open(oldStore).state.shared.events[0].items[0].task,"Cleanup after event");
+console.log("PASS: schema 1 migration, family rename and duplicate protection, upcoming date-only cleaning, arbitrary support tasks, G01 update/backup compatibility, G02 round trips, invalid event rejection");
