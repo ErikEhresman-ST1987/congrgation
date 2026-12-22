@@ -1,18 +1,21 @@
 "use strict";
 // Single owner of durable organizational records. No data leaves the device.
 const BOEState=(()=>{
+  const standingTypes=["Territory Servant","Territory Servant Assistant","Accounts Servant","Literature Servant","AV Overseer","Congregation Cleaning Captain","Congregation Operating Committee"];
+  const assignmentDateRequired=t=>t==="Special Talk"||t==="Memorial Talk";
+  const assignmentDefaultStatus=(t,date)=>standingTypes.includes(t)||(t==="Other"&&!date)?"Active":"Upcoming";
   const KEY="congrgation-boe-hub-v1", sections={
     Current:{date:"Follow-up date",owner:"Responsible brother",statuses:["Open","Completed"]},
     Decisions:{date:"Decision / follow-up date",owner:"Responsible brother",statuses:["Pending","Follow-through","Completed"]},
     Responsibilities:{date:"Review date (optional)",owner:"Assigned brother",statuses:["Active","Completed"]},
-    Assignments:{date:"Assignment date",owner:"Assigned brother",statuses:["Upcoming","Completed"],types:["Special Talk","Memorial Talk","Other"]}
+    Assignments:{date:"Assignment date",owner:"Assigned brother",statuses:["Upcoming","Active","Completed"],types:["Special Talk","Memorial Talk",...standingTypes,"Other"]}
   };
   const names=Object.keys(sections);
   const empty=()=>({app:"boe-hub",schemaVersion:1,records:Object.fromEntries(names.map(n=>[n,[]]))});
   const dateValid=s=>{if(s==="")return true;if(typeof s!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+"T00:00:00Z");return Number.isFinite(+d)&&d.toISOString().slice(0,10)===s};
   const plain=(s,max)=>typeof s==="string"&&s.length<=max;
   function validRecord(n,r){
-    const c=sections[n];return !!(r&&typeof r==="object"&&plain(r.id,100)&&r.id&&plain(r.title,160)&&r.title.trim()&&plain(r.owner,120)&&(!(n==="Responsibilities"||n==="Assignments")||r.owner.trim())&&plain(r.date,10)&&dateValid(r.date)&&(n!=="Assignments"||r.date)&&plain(r.notes,4000)&&c.statuses.includes(r.status)&& (c.types?c.types.includes(r.type):r.type===""));
+    const c=sections[n];return !!(r&&typeof r==="object"&&plain(r.id,100)&&r.id&&plain(r.title,160)&&r.title.trim()&&plain(r.owner,120)&&(!(n==="Responsibilities"||n==="Assignments")||r.owner.trim())&&plain(r.date,10)&&dateValid(r.date)&&(n!=="Assignments"||!assignmentDateRequired(r.type)||r.date)&&plain(r.notes,4000)&&c.statuses.includes(r.status)&& (c.types?c.types.includes(r.type):r.type===""));
   }
   function validate(s){
     if(!s||s.app!=="boe-hub"||s.schemaVersion!==1||!s.records||Object.keys(s.records).length!==names.length)return false;
@@ -69,6 +72,6 @@ const BOEState=(()=>{
     const end=new Date(now);end.setDate(end.getDate()+14);
     return names.flatMap(n=>state.records[n].filter(r=>r.status!=="Completed"&&r.date&&r.date<=today(end)).map(r=>({section:n,record:r}))).sort((a,b)=>a.record.date.localeCompare(b.record.date));
   }
-  return {KEY,names,sections,empty,validate,validRecord,open,search,today,forward};
+  return {KEY,names,sections,standingTypes,assignmentDateRequired,assignmentDefaultStatus,empty,validate,validRecord,open,search,today,forward};
 })();
 if(typeof module!=="undefined")module.exports=BOEState;

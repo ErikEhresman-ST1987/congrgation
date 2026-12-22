@@ -1,5 +1,5 @@
 "use strict";
-const VERSION="B04",tabs=[...BOEState.names,"Search","Data"],panel=document.getElementById("panel"),nav=document.getElementById("nav"),status=document.getElementById("status");
+const VERSION="B05",tabs=[...BOEState.names,"Search","Data"],panel=document.getElementById("panel"),nav=document.getElementById("nav"),status=document.getElementById("status");
 let store;try{store=BOEState.open(localStorage)}catch(e){store=BOEState.open({getItem(){throw e}})}
 let active="Current",reg,hideCompleted=true,query="";
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
@@ -15,7 +15,7 @@ function recordCard(n,r,showSection=false){
   if(n==="Responsibilities"&&BOENW.imported(r))a.append(el("p","NW Scheduler","meta"));
   if(r.notes)a.append(el("p",r.notes));
   const actions=el("div",undefined,"actions");
-  const edit=button("Edit",()=>editor(n,r)),complete=button(r.status==="Completed"?"Reopen":"Complete",()=>{try{store.change(n,{...r,status:r.status==="Completed"?BOEState.sections[n].statuses[0]:"Completed"});render();notice("Saved.")}catch(e){notice(e.message)}});
+  const edit=button("Edit",()=>editor(n,r)),complete=button(r.status==="Completed"?"Reopen":"Complete",()=>{try{store.change(n,{...r,status:r.status==="Completed"?(n==="Assignments"?BOEState.assignmentDefaultStatus(r.type,r.date):BOEState.sections[n].statuses[0]):"Completed"});render();notice("Saved.")}catch(e){notice(e.message)}});
   const del=button("Delete",()=>{if(confirm("Delete this record? This cannot be undone.")){try{store.change(n,r,true);render();notice("Deleted.")}catch(e){notice(e.message)}}},"danger");
   for(const b of [edit,complete,del])b.disabled=store.blocked;
   actions.append(edit,complete,del);a.append(actions);return a;
@@ -28,10 +28,27 @@ function editor(n,r){
     if(options){for(const v of options){const o=el("option",v);o.value=v;i.append(o)}}else if(type!=="textarea")i.type=type;
     if(max)i.maxLength=max;if(type==="textarea")i.rows=4;i.required=required;i.value=r?.[key]??(options?options[0]:"");l.append(i);form.append(l);fields[key]=i;
   }
-  field("title",n==="Responsibilities"?"Duty":n==="Assignments"?"Assignment":"Title","text",true,160);
   if(c.types)field("type","Assignment type","text",true,0,c.types);
+  field("title",n==="Responsibilities"?"Duty":n==="Assignments"?"Assignment":"Title","text",true,160);
   field("owner",c.owner,"text",n==="Responsibilities"||n==="Assignments",120);
   field("date",c.date,"date",n==="Assignments");field("status","Status","text",true,0,c.statuses);field("notes","Non-confidential notes","textarea",false,4000);
+  if(n==="Assignments"){
+    let priorType=fields.type.value;
+    function syncAssignment(reselect=false){
+      const type=fields.type.value,required=BOEState.assignmentDateRequired(type);
+      fields.date.required=required;
+      fields.date.parentNode.firstChild.nodeValue=required?"Assignment date":BOEState.standingTypes.includes(type)?"Review date (optional)":"Assignment / review date (optional)";
+      if(reselect){
+        const wasDefault=BOEState.standingTypes.includes(priorType)&&fields.title.value===priorType;
+        if(!r&&(!fields.title.value.trim()||wasDefault))fields.title.value=BOEState.standingTypes.includes(type)?type:"";
+        if(fields.status.value!=="Completed")fields.status.value=BOEState.assignmentDefaultStatus(type,fields.date.value);
+        priorType=type;
+      }
+    }
+    fields.type.onchange=()=>syncAssignment(true);
+    fields.date.onchange=()=>{if(!r&&fields.type.value==="Other"&&fields.status.value!=="Completed")fields.status.value=BOEState.assignmentDefaultStatus(fields.type.value,fields.date.value)};
+    syncAssignment();
+  }
   const controls=el("div",undefined,"actions"),save=el("button","Save","primary");save.type="submit";controls.append(save,button("Cancel",render));form.append(controls);
   form.onsubmit=e=>{e.preventDefault();const values=Object.fromEntries(Object.entries(fields).map(([k,i])=>[k,i.value.trim()]));
     try{store.change(n,{id:r?.id??(globalThis.crypto?.randomUUID?.()||Date.now()+"-"+Math.random().toString(36).slice(2)),type:"",...values});active=n;render();notice("Saved.")}
@@ -71,7 +88,7 @@ function render(){
   }else{
     panel.append(el("p","Loaded version: "+VERSION),el("p","Records are stored on this device. Use your approved Exchange email for sharing. Files are not encrypted; do not enter confidential information."));
     const feedback=el("p",undefined,"exchange-feedback");feedback.id="data-status";feedback.setAttribute("role","status");feedback.setAttribute("aria-live","polite");panel.append(feedback);
-    const email=el("article");email.append(el("h3","Email updates"),el("p","Send a complete copy of organizational records. Receiving replaces all four sections; it does not merge them."));
+    const email=el("article");email.append(el("h3","Email updates"),el("p","Send a complete copy of organizational records. Receiving replaces all four sections; it does not merge them. Everyone should update to B05 or later before receiving files containing new assignment types."));
     const send=button("Send Update",()=>shareFile("update"),"primary exchange-wide");send.disabled=store.blocked;
     email.append(send,button("Receive Update",()=>receiveFile("update"),"exchange-wide"));
     const help=el("details");help.append(el("summary","How to send and receive"),el("p","Send: Tap Send Update, choose Mail or your approved email app, select recipients and send. If sharing is unavailable, the JSON file downloads; attach it from Files.\nReceive: Save the attachment to Files. Open BOE Hub, go to Data, tap Receive Update and select the update file. Review the record counts and confirm. The previous local copy is retained."));email.append(help);panel.append(email);
