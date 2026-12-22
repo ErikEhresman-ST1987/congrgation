@@ -1,5 +1,5 @@
 "use strict";
-const VERSION="B07",tabs=[...BOEState.names,"Search","Data"],panel=document.getElementById("panel"),nav=document.getElementById("nav"),status=document.getElementById("status");
+const VERSION="B08",tabs=[...BOEState.names,"Search","Data"],panel=document.getElementById("panel"),nav=document.getElementById("nav"),status=document.getElementById("status");
 let store;try{store=BOEState.open(localStorage)}catch(e){store=BOEState.open({getItem(){throw e}})}
 let active="Current",reg,hideCompleted=true,query="";
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
@@ -84,31 +84,30 @@ function render(){
   }else{
     panel.append(el("p","Loaded version: "+VERSION),el("p","Records are stored on this device. Use your approved Exchange email for sharing. Files are not encrypted; do not enter confidential information."));
     const feedback=el("p",undefined,"exchange-feedback");feedback.id="data-status";feedback.setAttribute("role","status");feedback.setAttribute("aria-live","polite");panel.append(feedback);
-    const email=el("article");email.append(el("h3","Email updates"),el("p","Send a complete copy of organizational records. Receiving replaces all four sections; it does not merge them. Update to B07 or later to retain assignment tracking when editing records."));
-    const send=button("Send Update",()=>shareFile("update"),"primary exchange-wide");send.disabled=store.blocked;
-    email.append(send,button("Receive Update",()=>receiveFile("update"),"exchange-wide"));
-    const help=el("details");help.append(el("summary","How to send and receive"),el("p","Send: Tap Send Update, choose Mail or your approved email app, select recipients and send. If sharing is unavailable, the JSON file downloads; attach it from Files.\nReceive: Save the attachment to Files. Open BOE Hub, go to Data, tap Receive Update and select the update file. Review the record counts and confirm. The previous local copy is retained."));email.append(help);panel.append(email);
-    const backup=el("article");backup.append(el("h3","Backup & recovery"),el("p","Keep an independent copy in Files or email it to yourself."));
-    const saveBackup=button("Save / Email Backup",()=>shareFile("backup"),"primary exchange-wide"),downloadBackup=button("Download Backup",()=>shareFile("backup",true),"exchange-wide");saveBackup.disabled=downloadBackup.disabled=store.blocked;
+    const data=el("article");data.append(el("h3","Data Management"),el("p","Export all four sections to save, share or transfer your records. Import replaces records; it does not merge them."));
+    const send=button("Export Data",()=>shareFile(),"primary exchange-wide");send.disabled=store.blocked;
+    data.append(send,button("Import Data",()=>receiveFile(),"exchange-wide"));
+    const help=el("details");help.append(el("summary","Instructions & recovery"),el("p","Export: Choose Files or your approved Exchange email app. If sharing is unavailable, the file downloads. Import: Save the attachment to Files, select it here, review counts and confirm. Existing update and backup files are accepted. B07 users can receive B08 exports using Receive Update."));
     const undo=button("Restore Previous Copy",()=>{const prior=store.previous();if(!prior){notice("No valid previous copy exists.");return}if(confirm("Restore the previous local copy? This replaces current records.")){try{store.undo();render();notice("Previous copy restored.")}catch(e){notice(e.message)}}},"exchange-wide");undo.disabled=!store.previous();
-    backup.append(saveBackup,downloadBackup,button("Restore Backup",()=>receiveFile("backup"),"exchange-wide"),undo);panel.append(backup);
+
+    help.append(undo);data.append(help);panel.append(data);
     panel.append(button("Check for Updates",async()=>{try{if(!reg)throw Error("Offline service not ready");await reg.update();const response=await fetch("version.json?check="+Date.now(),{cache:"no-store"});if(!response.ok)throw Error("Version check failed");const v=await response.json();notice(v.version===VERSION?"Current version: "+VERSION:"Update found; reopen the app after activation.")}catch(e){notice(e.message)}}));
   }
 }
-async function shareFile(kind,download=false){
-  try{if(store.blocked)throw Error(store.error);notice(await BOEExchange.send(store.state,kind,download))}catch(e){notice(e.message)}
+async function shareFile(){
+  try{if(store.blocked)throw Error(store.error);notice(await BOEExchange.send(store.state,"update"))}catch(e){notice(e.message)}
 }
 function counts(state){return BOEState.names.map(n=>sectionLabel(n)+": "+state.records[n].length).join("\n")}
-function receiveFile(kind){
+function receiveFile(){
   const file=el("input");file.type="file";file.accept=".json,application/json";file.hidden=true;document.body.append(file);
   file.oncancel=()=>file.remove();
   file.onchange=async()=>{
     try{
-      const packet=await BOEExchange.read(file.files[0]),next=BOEExchange.decode(packet,kind);
+      const packet=await BOEExchange.read(file.files[0]),next=BOEExchange.decode(packet);
       if(active!=="Data"){notice("Import cancelled. Return to Data to import.");return}
       if(!store.blocked&&JSON.stringify(next)===JSON.stringify(store.state)){notice("This file matches your current records. No changes needed.");return}
-      const message=(kind==="update"?"Receive this update?":"Restore this backup?")+"\nCreated: "+new Date(packet.createdAt).toLocaleString()+"\n\nIncoming records:\n"+counts(next)+"\n\n"+(store.blocked?"Current records could not be read.":"Current records:\n"+counts(store.state))+"\n\nAll four sections will be replaced, not merged. A previous copy will be retained where available.";
-      if(confirm(message)){store.replace(next);render();notice(kind==="update"?"Update received.":"Backup restored.")}
+      const message="Import data?"+"\nCreated: "+new Date(packet.createdAt).toLocaleString()+"\n\nIncoming records:\n"+counts(next)+"\n\n"+(store.blocked?"Current records could not be read.":"Current records:\n"+counts(store.state))+"\n\nAll four sections will be replaced, not merged. A previous copy will be retained where available.";
+      if(confirm(message)){store.replace(next);render();notice("Data imported.")}
       else notice("Import cancelled. No records changed.");
     }catch(e){notice("Import failed: "+e.message)}finally{file.remove()}
   };file.click();
