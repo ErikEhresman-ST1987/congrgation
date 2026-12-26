@@ -14,7 +14,7 @@
         tasks: [
           { id: "am-empty-bathroom-trash", text: "Empty bathroom trash receptacles and take trash home for disposal." },
           { id: "am-inspect-bathrooms", text: "Inspect bathrooms and address any issues as needed." },
-          { id: "am-vacuum-high-traffic", text: "Vacuum high-traffic carpet areas." },
+          { id: "am-vacuum-high-traffic", text: "Vacuum high-traffic carpet areas.", note: "If yours is the last Sunday meeting, vacuum thoroughly." },
           { id: "am-disinfect-counters", text: "Disinfect all counters." },
           { id: "am-clean-platform", text: "Dust/disinfect platform table, chairs, and lectern." },
           { id: "am-refill-spray-bottles", text: "Refill red and green spray bottles as needed; contact Cleaning Captain for instructions if necessary." },
@@ -197,6 +197,11 @@
         text.className = "task-text";
         text.textContent = task.text;
         label.append(text);
+        if (task.note) {
+          const note = document.createElement("span");
+          note.textContent = task.note;
+          text.append(document.createElement("br"), note);
+        }
         checkbox.addEventListener("change", () => {
           const completed = new Set(state.completedTaskIds[checklistId]);
           checkbox.checked ? completed.add(task.id) : completed.delete(task.id);
